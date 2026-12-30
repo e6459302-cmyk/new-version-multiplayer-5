@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Light War</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;user-select:none;-webkit-user-select:none}
+body{background:#07131a;color:#eaf6f5;font-family:system-ui,sans-serif;overflow:hidden;height:100vh;height:100dvh}
+input,button,select{font:inherit;padding:9px 12px;border-radius:6px;border:1px solid #3b6b70;background:#10262e;color:#eaf6f5}
+button{font-weight:700}
+#lobby{height:100%;overflow:auto;display:flex;flex-direction:column;gap:8px;max-width:420px;margin:auto;padding:14px}
+h1{color:#ffd23f;font-size:30px}
+#game{display:none;position:fixed;inset:0;touch-action:none}
+video{width:100%;height:100%;object-fit:cover}
+.a{position:absolute}
+#cross{left:50%;top:50%;width:70px;height:70px;margin:-35px;border:2px solid #fff;border-radius:50%}
+#cross.lock{border-color:#ff3b3b;box-shadow:0 0 12px #ff3b3b}
+#cross::after{content:"";position:absolute;left:31px;top:31px;width:4px;height:4px;background:#ff3b3b}
+#hud{left:10px;top:8px;text-shadow:0 1px 3px #000;font-weight:700}
+#bar{width:200px;height:12px;background:#0008}
+#hp{height:100%;background:#35e07a;width:100%}
+#list{right:10px;top:8px;text-align:right;text-shadow:0 1px 3px #000;font-size:13px}
+#fire{right:24px;bottom:24px;width:100px;height:100px;border-radius:50%;background:#e5392fcc}
+#reload{right:140px;bottom:30px}
+#gun{left:10px;bottom:20px;max-width:180px}
+#tg{left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:4px;max-width:45%;overflow:auto}
+#tg .on{background:#ff3b3b}
+#msg{left:0;right:0;top:28%;text-align:center;font-size:24px;font-weight:800;text-shadow:0 2px 6px #000;pointer-events:none}
+#rot{display:none;position:fixed;inset:0;background:#07131af2;place-items:center;text-align:center;font-size:22px;z-index:9}
+@media(orientation:portrait){body.play #rot{display:grid}}
+#gun{display:none}
+#gunbtn{right:130px;bottom:-6px;width:260px;background:none;border:0;padding:0;filter:drop-shadow(0 4px 4px #000)}
+#gunbtn:active{transform:translate(6px,3px) rotate(2deg)}
+#pick{left:10px;bottom:20px}#scope{right:36px;bottom:136px;border-radius:50%;width:76px;height:76px;background:#000a}
+#reload{right:auto;left:100px;bottom:20px}
+#panel{display:none;position:absolute;inset:8% 6%;overflow:auto;background:#101418f2;padding:8px;grid-template-columns:repeat(4,1fr);gap:6px;touch-action:pan-y;z-index:5;align-content:start}
+#panel button{padding:4px;font-size:12px;background:#1d242b}#panel svg,#gunbtn svg{width:100%;display:block}
+.scoped #cross{box-shadow:0 0 0 100vmax #000c;width:220px;height:220px;margin:-110px;background:linear-gradient(#f33,#f33) 50%/100% 1px no-repeat,linear-gradient(#f33,#f33) 50%/1px 100% no-repeat}
+.scoped #cross.lock{background-color:#f002}
+#tg{display:none}#cross.seen{border-color:#ffd23f}
+#gunbtn{right:auto;left:50%;margin-left:-80px;width:min(46vw,400px);bottom:-10px}
+#fire{width:110px;height:110px;right:40px;bottom:50px;border:4px solid #fff8;font-size:20px}
+#fire2{left:24px;top:36%;width:76px;height:76px;border-radius:50%;background:#e5392f99;border:3px solid #fff8}
+#reload{left:auto;right:170px;bottom:24px;border-radius:30px}
+#scope{right:44px;bottom:180px}
+#over{display:none;position:absolute;inset:0;background:#000d;z-index:8;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-size:26px;text-align:center}
+</style>
+</head>
+<body>
+<div id="lobby">
+<h1>Light War</h1>
+<input id="nm" placeholder="তোমার নাম" maxlength="14">
+<input id="rm" placeholder="রুমের নাম (ইংরেজিতে)" maxlength="20">
+<input id="pw" type="password" placeholder="পাসওয়ার্ড" maxlength="20">
+<button id="mk">রুম বানাও</button>
+<button id="jn">রুমে ঢোকো</button>
+<p id="st"></p>
+<p>সবার ফ্ল্যাশ জ্বলবে। অন্যের ফোনের ফ্ল্যাশ মাঝের গোল দাগে রেখে FIRE চাপো। চোখে ফ্ল্যাশ ধরবে না।</p>
+</div>
+<div id="game">
+<video id="v" autoplay playsinline muted></video>
+<div class="a" id="cross"></div>
+<div class="a" id="hud"><div id="info"></div><div id="bar"><div id="hp"></div></div></div>
+<div class="a" id="list"></div>
+<div class="a" id="msg"></div>
+<select class="a" id="gun"></select>
+<div class="a" id="tg"></div>
+<button class="a" id="gunbtn" aria-label="গুলি"></button>
+<button class="a" id="pick">গান</button>
+<button class="a" id="scope">স্কোপ</button>
+<div id="panel"></div>
+<button class="a" id="fire2">FIRE</button>
+<div id="over"><b id="won"></b><button id="again">নতুন রুম</button></div>
+<button class="a" id="reload">রিলোড</button>
+<button class="a" id="fire">FIRE</button>
+</div>
+<div id="rot">ফোনটা আড়াআড়ি (landscape) করে ধরো</div>
+<script>
+const $=id=>document.getElementById(id);
+// name, damage, ms between shots, magazine
+const G=`AK47,30,170,30
+M4A1,27,150,30
+SCAR,26,150,30
+Groza,32,140,30
+FAMAS,25,130,30
+XM8,26,140,30
+AN94,31,160,30
+AUG,28,150,30
+Parafal,34,220,30
+M14,38,260,15
+MP40,20,80,20
+MP5,18,90,30
+UMP,21,110,30
+P90,17,70,50
+Thompson,19,95,42
+Vector,18,70,20
+VSS,24,180,20
+M1014,70,500,6
+M1887,100,650,2
+SPAS12,80,700,5
+MAG-7,60,350,8
+M249,24,100,100
+M60,27,140,60
+Kord,29,150,80
+AWM (sniper),160,1500,5
+Kar98k (sniper),110,1200,5
+M82B (sniper),150,1400,5
+M24 (sniper),120,1100,5
+SVD,60,400,10
+SKS,55,380,10
+Woodpecker,65,420,12
+AC80,58,400,10
+Desert Eagle,45,400,7
+USP,20,220,12
+G18,18,130,15
+M500,55,500,5
+Groza-X,33,135,30
+G36,27,140,30
+Plasma,29,150,30
+Kingfisher,48,320,10
+Shield Gun,28,160,30
+M7,30,150,30`.split("\n").map(l=>{const a=l.split(",");return{n:a[0],d:+a[1],w:+a[2],m:+a[3]}});
+G.forEach((g,i)=>$("gun").add(new Option(g.n,i)));
+
+function art(n){
+  const has=l=>l.split("|").some(x=>n.startsWith(x));
+  const R=(x,y,w,h,f,r=2)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}"/>`;
+  const P=(d,f)=>`<path d="${d}" fill="${f}" stroke="#0b0d0f" stroke-width="1"/>`;
+  const m="#3b4046",k="#202429",h="#7d858e",wood="#8a4a22",body=has("SCAR|M14")?"#a8946c":m;
+  const fur=has("AK47|Kar98k|SKS|M1887|SVD|AC80")?wood:k;
+  let o="";
+  if(has("Desert|USP|G18|M500"))o=P("M70 28H165V46H112L104 82H80L88 46H70Z",m)+R(74,30,88,4,h)+P("M108 46q4 18 22 8V46",'none');
+  else{
+    const bull=has("Groza|FAMAS|AUG|P90|Plasma"),sn=has("AWM|Kar98k|M82B|M24|SVD|VSS"),sg=has("M1014|M1887|SPAS|MAG-7"),smg=has("MP|UMP|P90|Thompson|Vector"),lmg=has("M249|M60|Kord");
+    const end=smg?190:sn?236:220;
+    o=R(150,34,end-150,6,h)+R(end-6,31,12,11,k);
+    o+=bull?P("M22 30H150L160 48H96L88 62H34L22 56Z",body):P("M12 34L66 30V50L18 66L12 62Z",fur)+P("M64 27H150V48H64Z",body);
+    o+=R(66,29,82,3,h)+P(bull?"M112 48H126L118 76H104Z":"M82 48H96L86 76H72Z",k)+R(sg?148:132,38,sg?56:36,sg?12:10,fur);
+    if(!sg&&!has("Kar98k|M24|AWM"))o+=P(bull?"M52 58H76L80 86H60Z":has("AK47|AN94|AKM")?"M108 48H128Q132 72 148 82L132 90Q112 72 108 48Z":smg?"M112 48H124V88H112Z":"M108 48H130L136 78L118 82Z",k);
+    if(lmg)o+=R(100,48,36,30,"#4c5a32")+P("M190 40L172 80M192 40L212 80",'none').replace('#0b0d0f',h);
+    o+=sn?R(78,12,72,10,k,5)+R(72,9,14,16,k)+R(144,9,16,16,k)+R(96,22,6,6,h)+R(128,22,6,6,h):R(78,20,8,8,k)+R(140,20,5,8,k)+R(84,23,56,3,k);
+  }
+  return`<svg viewBox="0 0 250 96">${o}</svg>`;
+}
+let peer,host,conns={},me,players={},hp=200,kills=0,lives=5,tok=+(localStorage.getItem("lwTok")||0),ammo=30,last=0,dead=false,target=null,playing=false,track,stream,busy=false,ac;
+const gun=()=>G[$("gun").value];
+const say=(t,ms=1200)=>{$("msg").textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$("msg").textContent="",ms)};
+const mine=()=>({n:$("nm").value.trim(),hp,k:kills,l:lives});
+
+async function start(make){
+  const n=$("nm").value.trim(),r=$("rm").value.trim().toLowerCase(),p=$("pw").value;
+  if(!n||!r||!p)return $("st").textContent="নাম, রুম, পাসওয়ার্ড — তিনটাই দাও";
+  if(busy)return;busy=true;
+  ac=ac||new AudioContext();
+  document.documentElement.requestFullscreen?.().then(()=>screen.orientation.lock("landscape")).catch(()=>{});
+  $("st").textContent="ক্যামেরা ও ইন্টারনেট চালু হচ্ছে…";
+  try{
+    stream=stream||await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:"environment"},width:{ideal:1920},height:{ideal:1080}}});
+  }catch(e){busy=false;return $("st").textContent="ক্যামেরা পাওয়া যায়নি। Chrome-এ ক্যামেরা Allow করো।"}
+  $("v").srcObject=stream;track=stream.getVideoTracks()[0];
+  const bytes=new TextEncoder().encode(r+"|"+p);
+  const hash=[...new Uint8Array(await crypto.subtle.digest("SHA-256",bytes))].slice(0,12).map(x=>x.toString(16).padStart(2,"0")).join("");
+  const rid="lightwar-"+hash;
+  if(peer)peer.destroy();
+  conns={};players={};
+  peer=make?new Peer(rid):new Peer();
+  peer.on("error",e=>{busy=false;$("st").textContent=e.type=="unavailable-id"?"এই রুম আগেই আছে, 'রুমে ঢোকো' চাপো":e.type=="peer-unavailable"?"রুম পাওয়া যায়নি। নাম/পাসওয়ার্ড মিলাও":"সংযোগ হয়নি: "+e.type});
+  peer.on("open",id=>{
+    me=id;
+    if(make){
+      peer.on("connection",c=>{
+        c.on("open",()=>{
+          if(ended||Object.keys(conns).length>=9){c.send({t:"full"});return setTimeout(()=>c.close(),500)}
+          conns[c.peer]=c;
+          c.on("data",m=>route(c.peer,m));
+          c.on("close",()=>{delete conns[c.peer];delete players[c.peer];sync()});
+          sync();
+        });
+      });
+      enter();
+    }else{
+      host=peer.connect(rid,{reliable:true});
+      host.on("open",()=>{enter();push()});
+      host.on("data",m=>m.t=="full"?(alert("রুম ভর্তি বা ম্যাচ শেষ"),location.reload()):handle(m));
+      host.on("close",()=>{if(ended)return;alert("রুম বন্ধ হয়ে গেছে");location.reload()});
+    }
+  });
+  isHost=make;
+}
+let isHost=false;
+
+// host side: keeps everyone's state and forwards hits
+function sync(){
+  players[me]=mine();
+  const m={t:"all",p:players};
+  Object.values(conns).forEach(c=>c.send(m));
+  handle(m);
+  const all=Object.values(players),alive=all.filter(p=>p.l>0);
+  if(all.length>1)played=true;
+  if(played&&!ended&&alive.length<2){
+    const o={t:"over",w:alive[0]?.n||""};
+    Object.values(conns).forEach(c=>c.send(o));handle(o);
+  }
+}
+let played=false,ended=false;
+function route(from,m){
+  if(m.t=="s"){players[from]=m.s;return sync()}
+  m.from=from;
+  if(m.to==me)handle(m);else conns[m.to]?.send(m);
+}
+function send(m){isHost?route(me,m):host.send(m)}
+function push(){if(isHost)sync();else host.send({t:"s",s:mine()})}
+
+function handle(m){
+  if(m.t=="all"){players=m.p;draw()}
+  if(m.t=="over"){ended=true;dead=true;$("won").textContent="ম্যাচ শেষ! বিজয়ী: "+m.w+" | তোমার কয়েন: "+tok;$("over").style.display="flex"}
+  if(m.t=="blink"){flash(false);setTimeout(()=>flash(true),800)}
+  if(m.t=="hit"&&!dead){
+    hp=Math.max(0,hp-m.d);navigator.vibrate?.(150);say("তুমি গুলি খেলে −"+m.d);
+    if(!hp){
+      dead=true;lives--;send({t:"kill",to:m.from});
+      if(lives>0){say("তুমি মারা গেছো। ১০ সেকেন্ড পর ফিরবে",10000);setTimeout(()=>{if(ended)return;hp=200;dead=false;ammo=gun().m;say("রিভাইভ! লাইফ বাকি "+lives,2000);push();draw()},10000)}
+      else say("৫টা লাইফ শেষ। তুমি আউট!",5000);
+    }
+    push();draw();
+  }
+  if(m.t=="kill"){kills++;tok+=5;localStorage.setItem("lwTok",tok);say("কিল! +৫ কয়েন",2000);push();draw()}
+}
+
+function draw(){
+  $("info").textContent=`HP ${hp} | ${gun().n} ${ammo}/${gun().m} | লাইফ ${lives} | কিল ${kills} | কয়েন ${tok}`;
+  $("hp").style.width=hp/2+"%";
+  $("list").textContent="";
+  $("tg").textContent="";
+  const others=Object.entries(players).filter(([id])=>id!=me);
+  if(!others.some(([id])=>id==target))target=others[0]?.[0]||null;
+  Object.entries(players).forEach(([id,p])=>{
+    const d=document.createElement("div");d.textContent=`${p.n}: ${p.hp} HP, লাইফ ${p.l}, ${p.k} কিল`;$("list").append(d);
+  });
+  if(others.length>1)others.forEach(([id,p])=>{
+    const b=document.createElement("button");b.textContent=p.n;if(id==target)b.className="on";
+    b.onpointerdown=()=>{target=id;draw()};$("tg").append(b);
+  });
+}
+
+function enter(){
+  busy=false;playing=true;document.body.className="play";
+  $("lobby").style.display="none";$("game").style.display="block";
+  $("v").play();torch();push();draw();
+  navigator.wakeLock?.request("screen").catch(()=>{});
+  setInterval(push,1500);setInterval(scan,100);
+}
+async function torch(){
+  try{
+    if(!track.getCapabilities().torch)return say("এই ফোনে Chrome থেকে ফ্ল্যাশ জ্বলছে না। কুইক সেটিংস থেকে চেষ্টা করো",4000);
+    await track.applyConstraints({advanced:[{torch:true}]});
+  }catch(e){say("ফ্ল্যাশ চালু হয়নি",3000)}
+}
+
+// finds a small bright light inside the aim circle, using full camera resolution
+const cv=document.createElement("canvas");
+const cx=cv.getContext("2d",{willReadFrequently:true});
+let seen=false,cssZoom=1,scoped=false;
+function detect(d,size){
+  const c=size/2,R=size/4,px=size*size;let sum=0;
+  for(let i=0;i<d.length;i+=4)sum+=Math.max(d[i],d[i+1],d[i+2]);
+  // a dot counts when it is clearly brighter than its surroundings
+  const limit=Math.min(225,Math.max(150,sum/px+60));
+  let inside=0,all=0;
+  for(let i=0;i<d.length;i+=4){
+    if(Math.max(d[i],d[i+1],d[i+2])<limit)continue;
+    all++;
+    const x=i/4%size,y=Math.floor(i/4/size);
+    if((x-c)**2+(y-c)**2<=R*R)inside++;
+  }
+  return inside>=1&&all<px*.06&&sum/px<180;
+}
+function scan(){
+  const v=$("v");if(!v.videoWidth)return;
+  const s=Math.max(innerWidth/v.videoWidth,innerHeight/v.videoHeight)*cssZoom;
+  const radius=$("cross").offsetWidth/2/s;
+  const src=Math.min(Math.round(radius*4),v.videoHeight),size=Math.min(src,640);
+  cv.width=cv.height=size;
+  cx.drawImage(v,(v.videoWidth-src)/2,(v.videoHeight-src)/2,src,src,0,0,size,size);
+  seen=detect(cx.getImageData(0,0,size,size).data,size);
+  verify();
+  $("cross").className="a"+(locked?" lock":seen?" seen":"");
+}
+// asks each opponent's phone to blink; only the phone whose light goes out and returns is locked
+let locked=null,probe=null,lost=0,turn=0;
+function verify(){
+  lost=seen?0:lost+1;
+  if(locked){if(lost>12||!(players[locked]?.hp>0))locked=null;return}
+  if(probe){
+    if(!seen)probe.off++;
+    else if(probe.off>=3){locked=probe.id;probe=null;say("লক হয়েছে: "+players[locked]?.n)}
+    else probe.off=0;
+    if(probe&&Date.now()-probe.t>2500)probe=null;
+    return;
+  }
+  const ids=Object.keys(players).filter(id=>id!=me&&players[id].hp>0);
+  if(seen&&ids.length){probe={id:ids[turn++%ids.length],t:Date.now(),off:0};send({t:"blink",to:probe.id})}
+}
+const flash=on=>track.applyConstraints({advanced:[{torch:on}]}).catch(()=>{});
+async function scope(){
+  scoped=!scoped;
+  $("game").classList.toggle("scoped",scoped);
+  const z=track.getCapabilities?.().zoom;
+  let optical=false;
+  if(z){try{await track.applyConstraints({advanced:[{zoom:scoped?Math.min(z.max,z.min*3):z.min,torch:true}]});optical=true}catch(e){}}
+  cssZoom=scoped&&!optical?3:1;
+  $("v").style.transform=`scale(${cssZoom})`;
+}
+function shoot(){
+  const g=gun(),now=Date.now();
+  if(dead||now-last<g.w)return;
+  if(!ammo)return say("রিলোড করো");
+  last=now;ammo--;
+  const o=ac.createOscillator(),a=ac.createGain();
+  o.type="sawtooth";o.frequency.setValueAtTime(180,ac.currentTime);o.frequency.exponentialRampToValueAtTime(40,ac.currentTime+.1);
+  a.gain.setValueAtTime(.4,ac.currentTime);a.gain.exponentialRampToValueAtTime(.01,ac.currentTime+.12);
+  o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+.12);
+  if(lost<5&&locked&&players[locked]?.hp>0){send({t:"hit",to:locked,d:g.d});say("হিট! −"+g.d,500)}
+  draw();
+}
+// one press, one shot
+["fire","fire2","gunbtn"].forEach(id=>$(id).onpointerdown=shoot);
+$("reload").onclick=()=>{ammo=0;say("রিলোড হচ্ছে…");setTimeout(()=>{ammo=gun().m;draw()},1500)};
+function equip(i){$("gun").value=i;$("gunbtn").innerHTML=art(G[i].n);$("panel").style.display="none";ammo=0;$("reload").onclick()}
+G.forEach((g,i)=>{const b=document.createElement("button");b.innerHTML=art(g.n)+g.n;b.onclick=()=>equip(i);$("panel").append(b)});
+$("gunbtn").innerHTML=art(G[0].n);
+$("pick").onclick=()=>$("panel").style.display=$("panel").style.display=="grid"?"none":"grid";
+$("scope").onclick=scope;
+$("again").onclick=()=>location.reload();
+const full=()=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.({navigationUI:"hide"}).then(()=>screen.orientation.lock("landscape")).catch(()=>{})};
+$("game").addEventListener("pointerup",full);
+$("mk").onclick=()=>start(true);
+$("jn").onclick=()=>start(false);
+document.addEventListener("visibilitychange",()=>{if(playing&&!document.hidden)torch()});
+</script>
+</body>
+</html>
